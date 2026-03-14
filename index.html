@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Orbit Snap - Free HTML5 Game</title>
+  <meta name="description" content="Play Orbit Snap - Tap to snap geometric bodies into orbit while magnetic fields pull unpredictably.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0a0a1a">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Orbit Snap - Free HTML5 Game">
+  <meta property="og:description" content="Play Orbit Snap - Tap to snap geometric bodies into orbit while magnetic fields pull unpredictably.">
+  <meta property="og:url" content="https://balinti.github.io/orbit-snap/">
+  <meta property="og:image" content="https://balinti.github.io/orbit-snap/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Orbit Snap - Free HTML5 Game">
+  <meta name="twitter:description" content="Play Orbit Snap - Tap to snap geometric bodies into orbit while magnetic fields pull unpredictably.">
+  <meta name="twitter:image" content="https://balinti.github.io/orbit-snap/og-image.png">
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4099346100621490" crossorigin="anonymous"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: #05050f;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      overflow: hidden; touch-action: none;
+    }
+    #wrap {
+      position: relative;
+      width: min(420px, 100vw);
+      height: min(750px, 100vh);
+      background: #05050f;
+      overflow: hidden;
+    }
+    #gc { display: block; width: 100%; height: 100%; }
+    .overlay {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      pointer-events: none;
+      transition: opacity 0.3s;
+    }
+    .overlay.hidden { opacity: 0; pointer-events: none; }
+    #startPanel, #overPanel {
+      background: rgba(5,5,20,0.88);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 20px;
+      padding: 36px 28px;
+      text-align: center;
+      color: #fff;
+      max-width: 320px;
+      width: 90%;
+      backdrop-filter: blur(8px);
+    }
+    .panel-title {
+      font-size: 2.4rem; font-weight: 800;
+      letter-spacing: -1px;
+      background: linear-gradient(135deg, #a78bfa, #38bdf8, #f472b6);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 6px;
+    }
+    .panel-sub {
+      font-size: 0.85rem; color: rgba(255,255,255,0.45);
+      margin-bottom: 20px; line-height: 1.5;
+    }
+    .tap-hint {
+      font-size: 1.05rem; font-weight: 600;
+      color: rgba(255,255,255,0.7);
+      animation: pulse 1.6s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:0.5} 50%{opacity:1} }
+    .score-big {
+      font-size: 3.2rem; font-weight: 900;
+      background: linear-gradient(135deg, #a78bfa, #38bdf8);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1;
+    }
+    .score-label { font-size: 0.75rem; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 2px; margin-bottom: 4px; }
+    .best-row { display: flex; gap: 32px; justify-content: center; margin: 16px 0 20px; }
+    .stat-box { text-align: center; }
+    .stat-val { font-size: 1.5rem; font-weight: 700; color: #fff; }
+    .stat-lbl { font-size: 0.7rem; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 1px; }
+    #shareBtn {
+      margin-top: 12px;
+      background: linear-gradient(135deg, #7c3aed, #2563eb);
+      border: none; border-radius: 12px;
+      color: #fff; font-size: 0.95rem; font-weight: 600;
+      padding: 11px 28px; cursor: pointer;
+      pointer-events: all;
+      transition: transform 0.1s, opacity 0.1s;
+    }
+    #shareBtn:active { transform: scale(0.95); opacity: 0.8; }
+    #challengeBanner {
+      font-size: 0.82rem; color: #f472b6;
+      margin-bottom: 14px;
+      padding: 6px 12px;
+      border: 1px solid rgba(244,114,182,0.3);
+      border-radius: 8px;
+      background: rgba(244,114,182,0.08);
+    }
+    #hud {
+      position: absolute; top: 0; left: 0; right: 0;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 18px 0;
+      pointer-events: none;
+    }
+    .hud-score { font-size: 2rem; font-weight: 900; color: #fff; }
+    .hud-right { text-align: right; }
+    .hud-mult { font-size: 1.1rem; font-weight: 700; color: #a78bfa; }
+    .hud-best { font-size: 0.75rem; color: rgba(255,255,255,0.35); margin-top: 2px; }
+    #hud.hidden { display: none; }
+  </style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="gc"></canvas>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-score" id="hudScore">0</div>
+    <div class="hud-right">
+      <div class="hud-mult" id="hudMult">×1</div>
+      <div class="hud-best" id="hudBest">Best: 0</div>
+    </div>
+  </div>
+
+  <!-- Start Panel -->
+  <div class="overlay" id="startOverlay">
+    <div id="startPanel">
+      <div id="challengeBanner" style="display:none"></div>
+      <div class="panel-title">Orbit Snap</div>
+      <div class="panel-sub">Snap comets into orbit.<br>Perfect timing multiplies your score.</div>
+      <div class="tap-hint">Tap anywhere to start</div>
+    </div>
+  </div>
+
+  <!-- Game Over Panel -->
+  <div class="overlay hidden" id="overOverlay">
+    <div id="overPanel">
+      <div id="challengeBanner2" style="display:none"></div>
+      <div class="panel-title">Game Over</div>
+      <div class="score-label">Score</div>
+      <div class="score-big" id="overScore">0</div>
+      <div class="best-row">
+        <div class="stat-box">
+          <div class="stat-val" id="overBest">0</div>
+          <div class="stat-lbl">Best</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="overMult">×1</div>
+          <div class="stat-lbl">Max Mult</div>
+        </div>
+      </div>
+      <div id="nearMissMsg" style="font-size:0.82rem;color:rgba(255,255,255,0.45);margin-bottom:12px;min-height:18px;"></div>
+      <div class="tap-hint" style="margin-bottom:10px;">Tap to Retry</div>
+      <button id="shareBtn">Share Score</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+// ── Constants ──────────────────────────────────────────────────────────────
+const LS_BEST    = 'osrr_bestScore';
+const LS_BESTM   = 'osrr_bestMult';
+const MAX_PART   = 420;
+const BASE_W     = 420;
+const BASE_H     = 750;
+
+// ── State ──────────────────────────────────────────────────────────────────
+let state = 'start'; // 'start' | 'playing' | 'gameover'
+let score = 0, mult = 1, maxMult = 1, bestScore = 0, bestMult = 1;
+let hue = 200;
+let shakeAmt = 0, shakeDx = 0, shakeDy = 0;
+let tick = 0;
+let nearMiss = '';
+let lastFailAngle = null;
+let challengeScore = null, challengeName = null;
+
+// ── Canvas / DPR ──────────────────────────────────────────────────────────
+const canvas = document.getElementById('gc');
+const ctx    = canvas.getContext('2d');
+const wrap   = document.getElementById('wrap');
+let cw, ch, dpr;
+
+function resize(){
+  const rect = wrap.getBoundingClientRect();
+  dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  cw = rect.width; ch = rect.height;
+  canvas.width  = Math.round(cw * dpr);
+  canvas.height = Math.round(ch * dpr);
+}
+resize();
+window.addEventListener('resize', ()=>{ resize(); });
+
+// ── URL params ─────────────────────────────────────────────────────────────
+(function(){
+  const p = new URLSearchParams(location.search);
+  if(p.has('challenge')) challengeScore = parseInt(p.get('challenge'),10)||null;
+  if(p.has('by')) challengeName = p.get('by');
+  if(challengeScore !== null){
+    const txt = challengeName
+      ? `${challengeName} scored ${challengeScore} — beat them!`
+      : `Beat ${challengeScore}!`;
+    document.getElementById('challengeBanner').textContent = txt;
+    document.getElementById('challengeBanner').style.display = 'block';
+    document.getElementById('challengeBanner2').textContent = txt;
+    document.getElementById('challengeBanner2').style.display = 'block';
+  }
+})();
+
+// ── Persistence ───────────────────────────────────────────────────────────
+function loadBest(){
+  bestScore = parseInt(localStorage.getItem(LS_BEST)||'0',10)||0;
+  bestMult  = parseInt(localStorage.getItem(LS_BESTM)||'1',10)||1;
+}
+function saveBest(){
+  if(score > bestScore){ bestScore = score; localStorage.setItem(LS_BEST, bestScore); }
+  if(maxMult > bestMult){ bestMult = maxMult; localStorage.setItem(LS_BESTM, bestMult); }
+}
+loadBest();
+
+// ── Particle System ────────────────────────────────────────────────────────
+const parts = [];
+function spawnParticles(x, y, count, speed, hueP, life){
+  for(let i=0;i<count;i++){
+    if(parts.length >= MAX_PART) break;
+    const a = Math.random()*Math.PI*2;
+    const s = speed*(0.4+Math.random()*0.6);
+    parts.push({ x, y, vx: Math.cos(a)*s, vy: Math.sin(a)*s,
+      life, maxLife: life, size: 2+Math.random()*3,
+      hue: hueP + (Math.random()-0.5)*40, alpha: 1 });
+  }
+}
+function updateParticles(dt){
+  for(let i=parts.length-1;i>=0;i--){
+    const p = parts[i];
+    p.x += p.vx*dt; p.y += p.vy*dt;
+    p.vx *= 0.92; p.vy *= 0.92;
+    p.life -= dt;
+    p.alpha = Math.max(0, p.life / p.maxLife);
+    if(p.life<=0) parts.splice(i,1);
+  }
+}
+function drawParticles(){
+  for(const p of parts){
+    ctx.save();
+    ctx.globalAlpha = p.alpha * 0.85;
+    ctx.fillStyle = `hsl(${p.hue},90%,65%)`;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size*p.alpha, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+// ── Difficulty ─────────────────────────────────────────────────────────────
+function getDifficulty(s){
+  // Returns object with current difficulty parameters based on score
+  const t = s; // use score as progression
+  return {
+    arcSpan:      Math.max(0.28, 0.72 - t*0.012),       // radians; shrinks
+    cometSpeed:   160 + t*10,                             // px/s approach speed
+    orbitSpeed:   2.8 + t*0.08,                          // rad/s
+    arcRotates:   t >= 8,                                 // arc starts rotating
+    arcRotSpeed:  t >= 8 ? (0.6 + (t-8)*0.04) : 0,
+    magLane:      t >= 12 && ((t % 5)===0),               // magnetic lane every 5 after 12
+    twoRings:     false,                                   // reserved
+  };
+}
+
+// ── Game Objects ───────────────────────────────────────────────────────────
+// Planet: static center
+let planet = { x:0, y:0, r:22 };
+
+// Ring
+let ring = { r:110, lineW:1.5 };
+
+// Capture arc
+let arc = {
+  angle: Math.PI/2,   // center angle (radians, from east = 0)
+  span: 0.72,         // half-span each side in radians
+  rotDir: 1,
+};
+
+// Comet
+let comet = {
+  x: 0, y: 0,
+  vx: 0, vy: 0,
+  r: 9,
+  phase: 'approach', // 'approach' | 'orbit' | 'launch'
+  orbitAngle: 0,     // current angle while in orbit
+  orbitDuration: 0,  // how long to orbit before launch
+  orbitElapsed: 0,
+  trail: [],
+  speed: 0,
+  launchAngle: 0,    // tangential launch direction
+};
+
+// Magnetic lane (decorative + slight curve effect)
+let magLane = null; // { x1,y1,x2,y2, strength, active }
+
+// ── Init / Reset ───────────────────────────────────────────────────────────
+function initGame(){
+  score = 0; mult = 1; maxMult = 1;
+  tick = 0; nearMiss = '';
+  shakeAmt = 0; shakeDx = 0; shakeDy = 0;
+  hue = 200;
+  parts.length = 0;
+
+  planet.x = cw/2; planet.y = ch/2;
+
+  const diff = getDifficulty(0);
+  arc.span = diff.arcSpan;
+  arc.angle = Math.random()*Math.PI*2;
+  arc.rotDir = Math.random()<0.5?1:-1;
+
+  magLane = null;
+  spawnComet(true);
+
+  updateHUD();
+}
+
+function spawnComet(initial){
+  const diff = getDifficulty(score);
+  // Pick random entry direction (comet comes from outside)
+  const entryAngle = Math.random()*Math.PI*2;
+  const dist = Math.max(cw,ch) * 0.75;
+  comet.x = planet.x + Math.cos(entryAngle)*dist;
+  comet.y = planet.y + Math.sin(entryAngle)*dist;
+  comet.speed = diff.cometSpeed;
+
+  // Aim roughly at planet but offset slightly so it passes near ring
+  const offsetAngle = entryAngle + Math.PI + (Math.random()-0.5)*0.4;
+  comet.vx = Math.cos(offsetAngle) * comet.speed;
+  comet.vy = Math.sin(offsetAngle) * comet.speed;
+  comet.r = 9;
+  comet.phase = 'approach';
+  comet.trail = [];
+
+  // Set arc angle to opposite of entry (so comet approaches arc)
+  if(!initial){
+    arc.angle = entryAngle + Math.PI + (Math.random()-0.5)*0.5;
+  }
+  arc.span = getDifficulty(score).arcSpan;
+  arc.rotDir = Math.random()<0.5?1:-1;
+
+  // Maybe spawn magnetic lane
+  if(diff.magLane){
+    spawnMagLane();
+  } else {
+    magLane = null;
+  }
+
+  lastFailAngle = null;
+}
+
+function spawnMagLane(){
+  // A band that passes through the ring area — gives slight curve to approach
+  const a = Math.random()*Math.PI*2;
+  const r2 = ring.r * 1.8;
+  magLane = {
+    cx: planet.x + Math.cos(a)*ring.r*0.4,
+    cy: planet.y + Math.sin(a)*ring.r*0.4,
+    angle: a,
+    strength: 18,
+    active: true,
+  };
+}
+
+// ── Input ──────────────────────────────────────────────────────────────────
+let tapPending = false;
+
+function handleTap(){
+  if(state === 'start'){
+    startGame();
+    return;
+  }
+  if(state === 'gameover'){
+    startGame();
+    return;
+  }
+  if(state === 'playing'){
+    attemptSnap();
+  }
+}
+
+document.getElementById('wrap').addEventListener('pointerdown', e=>{
+  e.preventDefault();
+  handleTap();
+}, {passive:false});
+
+document.addEventListener('keydown', e=>{
+  if(e.code==='Space'||e.code==='Enter') handleTap();
+});
+
+document.getElementById('shareBtn').addEventListener('click', e=>{
+  e.stopPropagation();
+  doShare();
+});
+
+// ── Snap Logic ────────────────────────────────────────────────────────────
+function attemptSnap(){
+  if(comet.phase !== 'approach') return;
+
+  // Distance from planet center
+  const dx = comet.x - planet.x;
+  const dy = comet.y - planet.y;
+  const dist = Math.sqrt(dx*dx + dy*dy);
+  const cometAngle = Math.atan2(dy, dx);
+
+  // Check if comet is near ring radius
+  const ringTol = ring.r * 0.28;
+  const nearRing = Math.abs(dist - ring.r) < ringTol;
+
+  // Check if comet is inside capture arc
+  const arcDiff = angleDiff(cometAngle, arc.angle);
+  const inArc = Math.abs(arcDiff) <= arc.span;
+
+  if(nearRing && inArc){
+    // SUCCESS
+    const precision = 1 - Math.abs(arcDiff)/arc.span; // 0..1, 1=center
+    const isPerfect = precision > 0.72;
+    doSnapSuccess(cometAngle, precision, isPerfect);
+  } else {
+    // FAIL — compute near-miss message
+    if(nearRing && !inArc){
+      const diff = Math.abs(arcDiff) - arc.span;
+      nearMiss = `Off by ${Math.round(diff*57)}° — ${arcDiff>0?'too far':'too close'}`;
+    } else if(!nearRing){
+      const ringDiff = dist - ring.r;
+      nearMiss = ringDiff < 0 ? `Too early! (too close)` : `Too late! (too far)`;
+    } else {
+      nearMiss = '';
+    }
+    doSnapFail(nearMiss);
+  }
+}
+
+function doSnapSuccess(snapAngle, precision, isPerfect){
+  // Update score
+  if(isPerfect){
+    mult = Math.min(mult+1, 6);
+  }
+  score += mult;
+  if(mult > maxMult) maxMult = mult;
+  hue = (hue + 25) % 360;
+
+  // Lock comet into orbit
+  comet.phase = 'orbit';
+  comet.orbitAngle = snapAngle;
+  comet.x = planet.x + Math.cos(snapAngle)*ring.r;
+  comet.y = planet.y + Math.sin(snapAngle)*ring.r;
+  comet.vx = 0; comet.vy = 0;
+
+  const diff = getDifficulty(score);
+  const orbitFrac = 0.28 + Math.random()*0.22; // 1/4 to 1/2 orbit
+  const orbitRads = Math.PI * 2 * orbitFrac;
+  comet.orbitDuration = orbitRads / diff.orbitSpeed;
+  comet.orbitElapsed  = 0;
+  comet.orbitSpeed    = diff.orbitSpeed;
+  comet.orbitDir      = Math.random()<0.5?1:-1;
+
+  // Particles burst
+  spawnParticles(comet.x, comet.y, isPerfect?28:16, isPerfect?200:130, hue, isPerfect?0.9:0.6);
+
+  // Flash text
+  if(isPerfect) showFloatText('PERFECT!', comet.x, comet.y-20, '#f9a8d4');
+  else if(mult>1) showFloatText(`×${mult}`, comet.x, comet.y-20, '#a78bfa');
+
+  updateHUD();
+  nearMiss = '';
+}
+
+function doSnapFail(msg){
+  // Screen shake
+  shakeAmt = 12;
+
+  // Determine visual fail type
+  const dx = comet.x - planet.x;
+  const dy = comet.y - planet.y;
+  const dist = Math.sqrt(dx*dx+dy*dy);
+
+  if(dist < ring.r * 0.7){
+    // Slam into planet
+    spawnParticles(planet.x, planet.y, 30, 180, 0, 0.8);
+    comet.phase = 'dead';
+  } else {
+    // Escape off-screen — comet continues
+    comet.phase = 'escape';
+  }
+
+  state = 'gameover';
+  saveBest();
+  showGameOver(msg);
+}
+
+// ── Float Texts ────────────────────────────────────────────────────────────
+const floatTexts = [];
+function showFloatText(txt, x, y, color){
+  floatTexts.push({ txt, x, y, color, life: 1.2, maxLife: 1.2, vy: -40 });
+}
+function updateFloatTexts(dt){
+  for(let i=floatTexts.length-1;i>=0;i--){
+    const f = floatTexts[i];
+    f.y += f.vy*dt; f.life -= dt;
+    if(f.life<=0) floatTexts.splice(i,1);
+  }
+}
+function drawFloatTexts(){
+  for(const f of floatTexts){
+    const a = Math.min(1, f.life/f.maxLife * 2);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.font = 'bold 22px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = f.color;
+    ctx.shadowColor = f.color;
+    ctx.shadowBlur = 10;
+    ctx.fillText(f.txt, f.x, f.y);
+    ctx.restore();
+  }
+}
+
+// ── Angle helpers ─────────────────────────────────────────────────────────
+function angleDiff(a, b){
+  let d = a - b;
+  while(d > Math.PI) d -= Math.PI*2;
+  while(d < -Math.PI) d += Math.PI*2;
+  return d;
+}
+
+// ── State transitions ──────────────────────────────────────────────────────
+function startGame(){
+  state = 'playing';
+  document.getElementById('startOverlay').classList.add('hidden');
+  document.getElementById('overOverlay').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  initGame();
+}
+
+function showGameOver(msg){
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('overScore').textContent = score;
+  document.getElementById('overBest').textContent = bestScore;
+  document.getElementById('overMult').textContent = `×${maxMult}`;
+  document.getElementById('nearMissMsg').textContent = msg||'';
+  document.getElementById('overOverlay').classList.remove('hidden');
+}
+
+function updateHUD(){
+  document.getElementById('hudScore').textContent = score;
+  document.getElementById('hudMult').textContent = `×${mult}`;
+  document.getElementById('hudBest').textContent = `Best: ${bestScore}`;
+}
+
+// ── Share ──────────────────────────────────────────────────────────────────
+function doShare(){
+  const url = `https://balinti.github.io/orbit-snap/?challenge=${score}&by=Me`;
+  const text = `I scored ${score} in Orbit Snap! Can you beat me?`;
+  if(navigator.share){
+    navigator.share({ title:'Orbit Snap', text, url }).catch(()=>{});
+  } else {
+    navigator.clipboard.writeText(url).then(()=>{
+      document.getElementById('shareBtn').textContent = 'Link copied!';
+      setTimeout(()=>{ document.getElementById('shareBtn').textContent = 'Share Score'; }, 2000);
+    }).catch(()=>{
+      prompt('Copy this link:', url);
+    });
+  }
+}
+
+// ── Screen Shake ──────────────────────────────────────────────────────────
+function updateShake(dt){
+  if(shakeAmt <= 0){ shakeDx = 0; shakeDy = 0; return; }
+  shakeAmt = Math.max(0, shakeAmt - dt*40);
+  const a = tick * 13.7;
+  shakeDx = Math.sin(a) * shakeAmt;
+  shakeDy = Math.cos(a * 0.7) * shakeAmt;
+}
+
+// ── Main Loop ─────────────────────────────────────────────────────────────
+let lastT = 0;
+function loop(ts){
+  requestAnimationFrame(loop);
+  const dt = Math.min((ts - lastT)/1000, 0.05);
+  lastT = ts;
+  tick += dt;
+
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,cw,ch);
+
+  if(state==='playing' || state==='gameover'){
+    update(dt);
+  }
+  draw();
+}
+requestAnimationFrame(loop);
+
+// ── Update ────────────────────────────────────────────────────────────────
+function update(dt){
+  updateShake(dt);
+  updateParticles(dt);
+  updateFloatTexts(dt);
+  if(state==='playing') updateGame(dt);
+}
+
+function updateGame(dt){
+  const diff = getDifficulty(score);
+
+  // Rotate arc if difficulty warrants
+  if(diff.arcRotates){
+    arc.angle += arc.rotDir * diff.arcRotSpeed * dt;
+  }
+
+  // Comet update
+  switch(comet.phase){
+    case 'approach': updateApproach(dt, diff); break;
+    case 'orbit':    updateOrbit(dt, diff);    break;
+    case 'launch':   updateLaunch(dt, diff);   break;
+    case 'escape':   updateEscape(dt);         break;
+  }
+
+  // Trail
+  comet.trail.push({ x:comet.x, y:comet.y, age:0 });
+  for(const t of comet.trail) t.age += dt;
+  while(comet.trail.length > 22) comet.trail.shift();
+}
+
+function updateApproach(dt, diff){
+  // Apply magnetic lane if any
+  if(magLane && magLane.active){
+    const mx = planet.x + Math.cos(magLane.angle)*ring.r*0.4 - comet.x;
+    const my = planet.y + Math.sin(magLane.angle)*ring.r*0.4 - comet.y;
+    const md = Math.sqrt(mx*mx+my*my);
+    if(md < ring.r * 1.5 && md > 1){
+      comet.vx += (mx/md)*magLane.strength*dt;
+      comet.vy += (my/md)*magLane.strength*dt;
+    }
+  }
+
+  // Maintain roughly constant speed
+  const spd = Math.sqrt(comet.vx*comet.vx+comet.vy*comet.vy);
+  if(spd > 1){
+    comet.vx = (comet.vx/spd)*diff.cometSpeed;
+    comet.vy = (comet.vy/spd)*diff.cometSpeed;
+  }
+
+  comet.x += comet.vx * dt;
+  comet.y += comet.vy * dt;
+
+  // Check if comet passed through center (missed opportunity → fail if too close)
+  const dx = comet.x - planet.x;
+  const dy = comet.y - planet.y;
+  const dist = Math.sqrt(dx*dx+dy*dy);
+
+  if(dist < planet.r + 2){
+    nearMiss = 'Collided with planet!';
+    doSnapFail(nearMiss);
+    return;
+  }
+
+  // If comet exits ring zone going away, also fail (escaped)
+  const distOuter = dist - ring.r;
+  if(distOuter > ring.r * 1.5){
+    // If comet is moving AWAY from planet
+    const dot = dx*comet.vx + dy*comet.vy;
+    if(dot > 0){
+      nearMiss = 'Comet escaped orbit!';
+      doSnapFail(nearMiss);
+    }
+  }
+}
+
+function updateOrbit(dt, diff){
+  comet.orbitElapsed += dt;
+  comet.orbitAngle += comet.orbitDir * comet.orbitSpeed * dt;
+
+  comet.x = planet.x + Math.cos(comet.orbitAngle)*ring.r;
+  comet.y = planet.y + Math.sin(comet.orbitAngle)*ring.r;
+
+  if(comet.orbitElapsed >= comet.orbitDuration){
+    // Launch tangentially
+    const launchDir = comet.orbitAngle + comet.orbitDir * Math.PI/2;
+    comet.vx = Math.cos(launchDir)*diff.cometSpeed*1.1;
+    comet.vy = Math.sin(launchDir)*diff.cometSpeed*1.1;
+    comet.phase = 'launch';
+    spawnParticles(comet.x,comet.y,10,80,hue,0.4);
+  }
+}
+
+function updateLaunch(dt){
+  comet.x += comet.vx*dt;
+  comet.y += comet.vy*dt;
+  // Once off-screen, respawn
+  if(comet.x < -50 || comet.x > cw+50 || comet.y < -50 || comet.y > ch+50){
+    spawnComet(false);
+  }
+}
+
+function updateEscape(dt){
+  comet.x += comet.vx*dt;
+  comet.y += comet.vy*dt;
+}
+
+// ── Draw ───────────────────────────────────────────────────────────────────
+function draw(){
+  ctx.save();
+  ctx.translate(shakeDx, shakeDy);
+
+  drawBackground();
+  drawMagLane();
+  drawRing();
+  drawArc();
+  drawPlanet();
+  drawParticles();
+  drawCometTrail();
+  drawComet();
+  drawFloatTexts();
+  if(state==='playing') drawSnapZoneHint();
+
+  ctx.restore();
+}
+
+function drawBackground(){
+  const grd = ctx.createRadialGradient(cw/2,ch/2,0, cw/2,ch/2,cw*0.85);
+  grd.addColorStop(0, `hsl(${hue},30%,10%)`);
+  grd.addColorStop(1, '#03030a');
+  ctx.fillStyle = grd;
+  ctx.fillRect(0,0,cw,ch);
+
+  // Stars
+  ctx.save();
+  ctx.globalAlpha = 0.35;
+  for(let i=0;i<80;i++){
+    const sx = hashF(i*7+1)*cw;
+    const sy = hashF(i*7+3)*ch;
+    const sr = 0.5+hashF(i*7+5)*1;
+    const twinkle = 0.5 + 0.5*Math.sin(tick*0.8 + i*2.3);
+    ctx.globalAlpha = 0.1 + 0.25*twinkle;
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(sx,sy,sr,0,Math.PI*2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function hashF(n){ // simple deterministic pseudo-random
+  n = ((n << 13) ^ n) >>> 0;
+  return ((n * (n*n*15731+789221) + 1376312589) & 0x7fffffff) / 0x7fffffff;
+}
+
+function drawMagLane(){
+  if(!magLane) return;
+  // Draw tinted band + arrows
+  ctx.save();
+  ctx.globalAlpha = 0.18;
+  const bw = 28;
+  const len = Math.max(cw,ch)*1.5;
+  ctx.translate(planet.x, planet.y);
+  ctx.rotate(magLane.angle);
+  const lg = ctx.createLinearGradient(-len/2,0,len/2,0);
+  lg.addColorStop(0,'transparent');
+  lg.addColorStop(0.3,`hsl(${hue+120},80%,60%)`);
+  lg.addColorStop(0.7,`hsl(${hue+120},80%,60%)`);
+  lg.addColorStop(1,'transparent');
+  ctx.fillStyle = lg;
+  ctx.fillRect(-len/2,-bw/2,len,bw);
+  ctx.restore();
+
+  // Arrows along band
+  ctx.save();
+  ctx.globalAlpha = 0.4;
+  ctx.strokeStyle = `hsl(${hue+120},80%,70%)`;
+  ctx.lineWidth = 1.5;
+  ctx.translate(planet.x, planet.y);
+  ctx.rotate(magLane.angle);
+  for(let i=-2;i<=2;i++){
+    const ax = i*40;
+    ctx.beginPath();
+    ctx.moveTo(ax-8,0); ctx.lineTo(ax,0); ctx.lineTo(ax-5,-5);
+    ctx.moveTo(ax,0);   ctx.lineTo(ax-5,5);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawRing(){
+  ctx.save();
+  ctx.strokeStyle = `hsla(${hue},60%,60%,0.25)`;
+  ctx.lineWidth = ring.lineW;
+  ctx.setLineDash([4,8]);
+  ctx.beginPath();
+  ctx.arc(planet.x, planet.y, ring.r, 0, Math.PI*2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
+function drawArc(){
+  const a0 = arc.angle - arc.span;
+  const a1 = arc.angle + arc.span;
+  const rIn  = ring.r * 0.80;
+  const rOut = ring.r * 1.20;
+
+  // Outer glow
+  ctx.save();
+  const grd = ctx.createRadialGradient(planet.x,planet.y,rIn, planet.x,planet.y,rOut);
+  grd.addColorStop(0, `hsla(${hue},100%,70%,0.08)`);
+  grd.addColorStop(0.5, `hsla(${hue},100%,70%,0.18)`);
+  grd.addColorStop(1, `hsla(${hue},100%,70%,0)`);
+  ctx.fillStyle = grd;
+  ctx.beginPath();
+  ctx.moveTo(planet.x,planet.y);
+  ctx.arc(planet.x,planet.y,rOut,a0,a1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Arc stroke
+  ctx.save();
+  ctx.strokeStyle = `hsl(${hue},100%,72%)`;
+  ctx.lineWidth = 4;
+  ctx.shadowColor = `hsl(${hue},100%,72%)`;
+  ctx.shadowBlur = 14;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(planet.x, planet.y, ring.r, a0, a1);
+  ctx.stroke();
+
+  // Center tick
+  ctx.lineWidth = 2;
+  ctx.shadowBlur = 6;
+  ctx.beginPath();
+  ctx.moveTo(planet.x + Math.cos(arc.angle)*rIn, planet.y + Math.sin(arc.angle)*rIn);
+  ctx.lineTo(planet.x + Math.cos(arc.angle)*rOut, planet.y + Math.sin(arc.angle)*rOut);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawPlanet(){
+  ctx.save();
+  const grd = ctx.createRadialGradient(planet.x-6,planet.y-6,2, planet.x,planet.y,planet.r);
+  grd.addColorStop(0, `hsl(${hue},60%,75%)`);
+  grd.addColorStop(0.5, `hsl(${hue},50%,40%)`);
+  grd.addColorStop(1, `hsl(${hue},40%,18%)`);
+  ctx.fillStyle = grd;
+  ctx.shadowColor = `hsl(${hue},70%,55%)`;
+  ctx.shadowBlur = 18;
+  ctx.beginPath();
+  ctx.arc(planet.x, planet.y, planet.r, 0, Math.PI*2);
+  ctx.fill();
+
+  // Ring around planet
+  ctx.strokeStyle = `hsla(${hue+40},80%,70%,0.5)`;
+  ctx.lineWidth = 2;
+  ctx.shadowBlur = 6;
+  ctx.beginPath();
+  ctx.ellipse(planet.x, planet.y, planet.r*1.5, planet.r*0.4, Math.PI*0.15, 0, Math.PI*2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawCometTrail(){
+  if(comet.trail.length < 2) return;
+  for(let i=1;i<comet.trail.length;i++){
+    const t0 = comet.trail[i-1];
+    const t1 = comet.trail[i];
+    const prog = i/comet.trail.length;
+    ctx.save();
+    ctx.globalAlpha = prog*0.6;
+    ctx.strokeStyle = `hsl(${hue+40},90%,70%)`;
+    ctx.lineWidth = comet.r * prog * 0.9;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(t0.x, t0.y);
+    ctx.lineTo(t1.x, t1.y);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawComet(){
+  if(comet.phase === 'dead') return;
+  ctx.save();
+  // Glow
+  ctx.shadowColor = `hsl(${hue+60},100%,70%)`;
+  ctx.shadowBlur = 20;
+  const grd = ctx.createRadialGradient(comet.x,comet.y,0, comet.x,comet.y,comet.r);
+  grd.addColorStop(0, '#fff');
+  grd.addColorStop(0.4, `hsl(${hue+60},100%,80%)`);
+  grd.addColorStop(1, `hsla(${hue+60},100%,60%,0)`);
+  ctx.fillStyle = grd;
+  ctx.beginPath();
+  ctx.arc(comet.x, comet.y, comet.r, 0, Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawSnapZoneHint(){
+  if(comet.phase !== 'approach') return;
+  const dx = comet.x - planet.x;
+  const dy = comet.y - planet.y;
+  const dist = Math.sqrt(dx*dx+dy*dy);
+  const nearRing = Math.abs(dist-ring.r) < ring.r * 0.4;
+  if(!nearRing) return;
+
+  // Show proximity pulse
+  const prog = 1 - Math.abs(dist-ring.r)/(ring.r*0.4);
+  ctx.save();
+  ctx.globalAlpha = prog * 0.4 * (0.5 + 0.5*Math.sin(tick*8));
+  ctx.strokeStyle = `hsl(${hue},100%,80%)`;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(comet.x, comet.y, comet.r+6+Math.sin(tick*6)*3, 0, Math.PI*2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// ── Start ──────────────────────────────────────────────────────────────────
+// Pre-warm: init positions for background draw on start screen
+planet.x = BASE_W/2; planet.y = BASE_H/2;
+arc.angle = Math.PI/2;
+arc.span  = 0.72;
+comet.phase = 'dead';
+
+})();
+</script>
+</body>
+</html>
